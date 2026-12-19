@@ -46,6 +46,24 @@
         "hint": "留空会回退到默认「嗦蹄帮助」。",
         "default": "嗦蹄帮助",
         "type": "string"
+      },
+      "shop_command": {
+        "description": "商店命令触发词",
+        "hint": "留空会回退到默认「嗦蹄商店」。",
+        "default": "嗦蹄商店",
+        "type": "string"
+      },
+      "tasks_command": {
+        "description": "每日任务命令触发词",
+        "hint": "留空会回退到默认「嗦蹄任务」。",
+        "default": "嗦蹄任务",
+        "type": "string"
+      },
+      "achievements_command": {
+        "description": "成就命令触发词",
+        "hint": "留空会回退到默认「嗦蹄成就」。",
+        "default": "嗦蹄成就",
+        "type": "string"
       }
     }
   },
@@ -172,6 +190,11 @@
         "default": "暴击：{crit} 次　闪避：{dodge} 次　反击：{counter} 次",
         "type": "string"
       },
+      "stats_wallet": {
+        "description": "蹄币与成就行",
+        "default": "蹄币：{coins}　成就：{achievements}/{total}",
+        "type": "string"
+      },
       "board_header": {
         "description": "排行榜标题",
         "default": "嗦蹄榜",
@@ -250,6 +273,30 @@
         "hint": "1-20，默认 5。",
         "type": "int",
         "default": 5
+      }
+    }
+  },
+  "成长": {
+    "description": "成长系统",
+    "hint": "蹄币、商店道具、每日任务与成就。关闭后不产生蹄币、不消耗道具，商店/任务/成就命令会提示已关闭。",
+    "type": "object",
+    "items": {
+      "enabled": {
+        "description": "成长系统总开关",
+        "type": "bool",
+        "default": true
+      },
+      "task_reward": {
+        "description": "每个每日任务的蹄币奖励",
+        "hint": "默认 5，每个任务完成并领取时发放。",
+        "type": "int",
+        "default": 5
+      },
+      "ach_reward": {
+        "description": "每个成就解锁的蹄币奖励",
+        "hint": "默认 10，解锁时自动发放。",
+        "type": "int",
+        "default": 10
       }
     }
   }

@@ -1,16 +1,13 @@
 """嗦蹄子（astrbot_plugin_pony_suo）：@群友「嗦」TA 的蹄子，记战绩。
 
-v2.0.0 的教训是复杂度本身会引入 bug，所以 v3 继续沿用 v1/v2 的骨架：
+v2.0.0 的教训是复杂度本身会引入 bug，所以 v3/v4 继续沿用 v1/v2 的骨架：
 单文件、event_message_type(ALL)、严格命令匹配。新增玩法都挂在这套匹配上，
 每条命令都有回归测试。
 
-v3.0.0 新增：
-- 随机事件：暴击 / 闪避 / 反击
-- 每日首嗦加成
-- 今日蹄运（每日确定性抽签，影响暴击率）
-- 群排行榜
-- 帮助命令
-- 改名 astrbot_plugin_pony_suo，旧 id 的战绩按最大值合并继承
+v3.0.0：随机事件（暴击/闪避/反击）、每日首嗦加成、今日蹄运、群排行榜、帮助。
+
+v4.0.0：成长系统——蹄币、商店道具（暴击辣椒/闪避护符/反击蹄铁）、
+每日任务、成就；战绩页显示蹄币与成就进度。
 """
 
 from __future__ import annotations
@@ -32,7 +29,7 @@ from astrbot.core.utils.astrbot_path import get_astrbot_data_path
 
 PLUGIN_ID = "astrbot_plugin_pony_suo"
 OLD_PLUGIN_ID = "astrbot_plugin_suosuo"
-VERSION = "3.0.0"
+VERSION = "4.0.0"
 
 # 旧存档文件名沿用 v1/v2，改名后数据目录变了，但文件名不变。
 LEGACY_FILE = "suo_list.json"
@@ -44,8 +41,11 @@ DEFAULT_STATS = "嗦蹄战绩"
 DEFAULT_BOARD = "嗦蹄榜"
 DEFAULT_FORTUNE = "嗦蹄运势"
 DEFAULT_HELP = "嗦蹄帮助"
+DEFAULT_SHOP = "嗦蹄商店"
+DEFAULT_TASKS = "嗦蹄任务"
+DEFAULT_ACHIEVEMENTS = "嗦蹄成就"
 
-RECORD_KEYS = ("suo", "suoed", "crit", "dodge", "counter")
+INT_KEYS = ("suo", "suoed", "crit", "dodge", "counter", "coins")
 
 EVENT_NORMAL = "normal"
 EVENT_CRIT = "crit"
@@ -66,6 +66,42 @@ SUO_CRIT_TEXT = "的蹄子被嗦得直冒火星！暴击，被嗦 +2 次（共 {
 SUO_DODGE_TEXT = "灵巧地躲开了，这一嗦落空（成功闪避 {dodge} 次）"
 SUO_COUNTER_TEXT = "反手嗦了你一口！你被嗦 +1 次（ta 反击 {counter} 次）"
 SUO_DAILY_BONUS_TEXT = "\n今日首嗦加成，额外 +1 次"
+
+ITEMS = (
+    {"id": "chili", "name": "暴击辣椒", "price": 8, "desc": "下一次嗦人必定暴击"},
+    {"id": "charm", "name": "闪避护符", "price": 10, "desc": "下一次被嗦必定闪避"},
+    {"id": "iron", "name": "反击蹄铁", "price": 12, "desc": "下一次被嗦必定反击"},
+)
+ITEMS_BY_ID = {item["id"]: item for item in ITEMS}
+ITEM_ALIASES = {
+    "chili": "chili", "辣椒": "chili", "暴击辣椒": "chili", "1": "chili",
+    "charm": "charm", "护符": "charm", "闪避护符": "charm", "2": "charm",
+    "iron": "iron", "蹄铁": "iron", "反击蹄铁": "iron", "3": "iron",
+}
+ITEM_TRIGGER_TEXT = {
+    "chili": "你嚼了暴击辣椒！",
+    "charm": "对方触发了闪避护符！",
+    "iron": "对方触发了反击蹄铁！",
+}
+
+TASKS = (
+    {"id": "suo3", "text": "今日嗦人 3 次", "metric": "suo", "target": 3},
+    {"id": "crit1", "text": "今日触发暴击 1 次", "metric": "crit", "target": 1},
+    {"id": "suoed3", "text": "今日被嗦 3 次", "metric": "suoed", "target": 3},
+)
+
+ACHIEVEMENTS = (
+    {"id": "first_suo", "name": "初尝蹄味", "desc": "累计嗦人 1 次", "metric": "suo", "target": 1},
+    {"id": "first_suoed", "name": "被嗦新秀", "desc": "累计被嗦 1 次", "metric": "suoed", "target": 1},
+    {"id": "crit1", "name": "一鸣惊人", "desc": "触发暴击 1 次", "metric": "crit", "target": 1},
+    {"id": "crit10", "name": "暴击达人", "desc": "触发暴击 10 次", "metric": "crit", "target": 10},
+    {"id": "dodge10", "name": "风一样的蹄", "desc": "成功闪避 10 次", "metric": "dodge", "target": 10},
+    {"id": "counter10", "name": "反手大师", "desc": "成功反击 10 次", "metric": "counter", "target": 10},
+    {"id": "suo100", "name": "嗦蹄百夫长", "desc": "累计嗦人 100 次", "metric": "suo", "target": 100},
+    {"id": "suoed100", "name": "群宠", "desc": "累计被嗦 100 次", "metric": "suoed", "target": 100},
+    {"id": "suoed500", "name": "千锤百炼", "desc": "累计被嗦 500 次", "metric": "suoed", "target": 500},
+    {"id": "rich100", "name": "蹄币大户", "desc": "持有 100 蹄币", "metric": "coins", "target": 100},
+)
 
 
 class PonySuoPlugin(Star):
@@ -93,6 +129,9 @@ class PonySuoPlugin(Star):
         self.board_command = _clean(name_group.get("board_command"), DEFAULT_BOARD)
         self.fortune_command = _clean(name_group.get("fortune_command"), DEFAULT_FORTUNE)
         self.help_command = _clean(name_group.get("help_command"), DEFAULT_HELP)
+        self.shop_command = _clean(name_group.get("shop_command"), DEFAULT_SHOP)
+        self.tasks_command = _clean(name_group.get("tasks_command"), DEFAULT_TASKS)
+        self.achievements_command = _clean(name_group.get("achievements_command"), DEFAULT_ACHIEVEMENTS)
 
         # 存量配置里可能存着 v1.0 的错字「嗦啼战绩」。配置项的值优先于默认值，
         # 所以光改 DEFAULT_* 不够——用户配置里的旧值照样生效。
@@ -104,6 +143,9 @@ class PonySuoPlugin(Star):
             ("board_command", self.board_command),
             ("fortune_command", self.fortune_command),
             ("help_command", self.help_command),
+            ("shop_command", self.shop_command),
+            ("tasks_command", self.tasks_command),
+            ("achievements_command", self.achievements_command),
         ):
             if name_group.get(key) != value:
                 name_group[key] = value
@@ -117,6 +159,13 @@ class PonySuoPlugin(Star):
 
         self.data = self._load()
         # 合并旧 id 数据 / 补齐新字段后立即落到新目录，保证升级后数据就位。
+        # 成长系统开启时，按已有历史战绩补发一次成就（只发一次，已解锁的不重复）。
+        if self._growth_enabled():
+            for group_id, bucket in self.data["grouped"].items():
+                if not isinstance(bucket, dict):
+                    continue
+                for qq in list(bucket.keys()):
+                    self._check_achievements(group_id, qq)
         self._save()
 
     # ---------- 数据 ----------
@@ -130,12 +179,12 @@ class PonySuoPlugin(Star):
     def _load(self) -> dict[str, Any]:
         """读新目录，并把旧 id 目录与 v1.0 老档按「取最大值」合并进来。
 
-        返回 {"grouped": {群号: {QQ: 记录}}, "legacy": {QQ: 记录}, "daily": {群号: {QQ: 日期}}}。
+        返回 {"grouped": {群号: {QQ: 记录}}, "legacy": {QQ: 记录}, "daily": {群号: {QQ: 每日状态}}}。
 
         - grouped：新目录优先；旧 id 目录（astrbot_plugin_suosuo）里的同群同人
-          按每个计数取最大值合并，避免改名/升级期间旧实例还在写旧目录时丢数据。
+          按每个计数取最大值、道具取最大值、成就取并集合并，避免改名/升级期间丢数据。
         - legacy：v1.0 的 suo_list.json，只读继承；某个 QQ 第一次在本群出现时取它的数字。
-        - daily：每日首嗦记录，按群隔离。
+        - daily：每日首嗦与任务进度，按群隔离；兼容 v3 的日期字符串旧格式。
         """
         new_dir = self.data_dir
         old_dir = self._old_data_dir()
@@ -152,23 +201,29 @@ class PonySuoPlugin(Star):
         daily = _read_json(new_dir / DAILY_FILE)
         return {"grouped": grouped, "legacy": legacy, "daily": daily}
 
-    def _bucket(self, group_id: str) -> dict[str, dict[str, int]]:
+    def _bucket(self, group_id: str) -> dict[str, dict[str, Any]]:
         return self.data["grouped"].setdefault(str(group_id or "private"), {})
 
-    def _record(self, group_id: str, qq: str) -> dict[str, int]:
-        """取某人在某群的记录。没有就用 v1.0 的数字作起点。"""
+    def _record(self, group_id: str, qq: str) -> dict[str, Any]:
+        """取某人在某群的记录。没有就用 v1.0 的数字作起点。
+
+        原地规范化并保留同一个 dict 对象：调用方拿到引用后再调 _record，
+        手里的引用仍然指向 bucket 里的记录，不会变成过期副本。
+        """
         bucket = self._bucket(group_id)
         key = str(qq)
         rec = bucket.get(key)
         if rec is None:
             old = self.data["legacy"].get(key) or {}
             rec = _make_record(old)
-        else:
-            rec = _make_record(rec)
-        bucket[key] = rec
+            bucket[key] = rec
+            return rec
+        normalized = _make_record(rec)
+        rec.clear()
+        rec.update(normalized)
         return rec
 
-    def get_record(self, group_id: str, qq: str) -> dict[str, int]:
+    def get_record(self, group_id: str, qq: str) -> dict[str, Any]:
         return dict(self._record(group_id, qq))
 
     def _save(self) -> None:
@@ -197,6 +252,71 @@ class PonySuoPlugin(Star):
                     temp.unlink()
                 except OSError:
                     pass
+
+    # ---------- 每日状态 / 成长 ----------
+
+    def _growth_enabled(self) -> bool:
+        return _cfg_bool(_group(self.config, "成长"), "enabled", True)
+
+    def _daily_group(self, group_id: str) -> dict[str, Any]:
+        return self.data["daily"].setdefault(str(group_id or "private"), {})
+
+    def _daily_user(self, group_id: str, qq: str) -> dict[str, Any]:
+        """取某人在某群的每日状态；兼容 v3 的「群 -> QQ -> 日期字符串」旧格式。"""
+        bucket = self._daily_group(group_id)
+        key = str(qq)
+        raw = bucket.get(key)
+        if isinstance(raw, dict):
+            user = raw
+        else:
+            user = {"first": raw if isinstance(raw, str) else ""}
+        if not isinstance(user.get("first"), str):
+            user["first"] = ""
+        if not isinstance(user.get("task_date"), str):
+            user["task_date"] = ""
+        if not isinstance(user.get("progress"), dict):
+            user["progress"] = {}
+        if not isinstance(user.get("claimed"), list):
+            user["claimed"] = []
+        bucket[key] = user
+        return user
+
+    def _task_user(self, group_id: str, qq: str, today: str) -> dict[str, Any]:
+        user = self._daily_user(group_id, qq)
+        if user.get("task_date") != today:
+            user["task_date"] = today
+            user["progress"] = {}
+            user["claimed"] = []
+        return user
+
+    def _bump_task(self, group_id: str, qq: str, today: str, **increments: int) -> None:
+        changes = {key: _as_int(value) for key, value in increments.items() if _as_int(value) > 0}
+        if not changes:
+            return
+        user = self._task_user(group_id, qq, today)
+        progress = user["progress"]
+        for key, amount in changes.items():
+            progress[key] = _as_int(progress.get(key)) + amount
+
+    def _check_achievements(self, group_id: str, qq: str) -> list[dict[str, Any]]:
+        rec = self._record(group_id, qq)
+        reward = _cfg_int(_group(self.config, "成长"), "ach_reward", 10)
+        unlocked: list[dict[str, Any]] = []
+        for ach in ACHIEVEMENTS:
+            if ach["id"] in rec["achievements"]:
+                continue
+            if _as_int(rec.get(ach["metric"])) >= ach["target"]:
+                rec["achievements"].append(ach["id"])
+                rec["coins"] += reward
+                unlocked.append(ach)
+        return unlocked
+
+    def _achievement_line(self, unlocked: list[dict[str, Any]]) -> str:
+        if not unlocked:
+            return ""
+        reward = _cfg_int(_group(self.config, "成长"), "ach_reward", 10)
+        names = "、".join(ach["name"] for ach in unlocked)
+        return f"\n成就解锁：{names}（+{reward} 蹄币/个）"
 
     # ---------- 入口 ----------
     #
@@ -241,6 +361,9 @@ class PonySuoPlugin(Star):
             (self.board_command, self._board, True),
             (self.fortune_command, self._fortune, True),
             (self.help_command, self._help, True),
+            (self.shop_command, self._shop, True),
+            (self.tasks_command, self._tasks, True),
+            (self.achievements_command, self._achievements, True),
             (self.suo_command, self._suo, False),
         ]
         commands.sort(key=lambda x: len(x[0]), reverse=True)
@@ -273,46 +396,86 @@ class PonySuoPlugin(Star):
             return
 
         fun = _group(self.config, "娱乐")
+        growth_enabled = self._growth_enabled()
         events_enabled = _cfg_bool(fun, "events_enabled", True)
         fortune_enabled = _cfg_bool(fun, "fortune_enabled", True)
         daily_enabled = _cfg_bool(fun, "daily_first_bonus", True)
 
         today = self._today_str()
-        base_crit = _cfg_int(fun, "crit_rate", 15)
-        dodge_rate = _cfg_int(fun, "dodge_rate", 10)
-        counter_rate = _cfg_int(fun, "counter_rate", 10)
-        crit_rate = base_crit
-        if fortune_enabled:
-            crit_rate += fortune_for(today, actor)["bonus"]
-
-        outcome = EVENT_NORMAL
-        if events_enabled:
-            outcome = roll_event(crit_rate, dodge_rate, counter_rate, random.random())
-
         target_rec = self._record(group_id, target)
         actor_rec = self._record(group_id, actor)
-        daily_bucket = self.data["daily"].setdefault(str(group_id or "private"), {})
-        first_today = daily_bucket.get(actor) != today
 
-        if outcome == EVENT_CRIT:
-            target_rec["suoed"] += 2
-            actor_rec["suo"] += 1
-            actor_rec["crit"] += 1
-        elif outcome == EVENT_DODGE:
-            target_rec["dodge"] += 1
-        elif outcome == EVENT_COUNTER:
-            target_rec["suo"] += 1
-            target_rec["counter"] += 1
-            actor_rec["suoed"] += 1
+        # 道具先于随机事件判定；优先级：对方护符 > 对方蹄铁 > 自己辣椒 > 随机事件。
+        item_used = ""
+        item_event = ""
+        if growth_enabled:
+            if target_rec["items"].get("charm", 0) > 0:
+                item_used, item_event = "charm", EVENT_DODGE
+            elif target_rec["items"].get("iron", 0) > 0:
+                item_used, item_event = "iron", EVENT_COUNTER
+            elif actor_rec["items"].get("chili", 0) > 0:
+                item_used, item_event = "chili", EVENT_CRIT
+
+        if item_event:
+            outcome = item_event
+            _consume_item(target_rec if item_used != "chili" else actor_rec, item_used)
+        elif events_enabled:
+            base_crit = _cfg_int(fun, "crit_rate", 15)
+            dodge_rate = _cfg_int(fun, "dodge_rate", 10)
+            counter_rate = _cfg_int(fun, "counter_rate", 10)
+            crit_rate = base_crit
+            if fortune_enabled:
+                crit_rate += fortune_for(today, actor)["bonus"]
+            outcome = roll_event(crit_rate, dodge_rate, counter_rate, random.random())
         else:
-            target_rec["suoed"] += 1
-            actor_rec["suo"] += 1
+            outcome = EVENT_NORMAL
 
+        actor_suo = actor_crit = actor_suoed = 0
+        target_suo = target_suoed = target_dodge = target_counter = 0
+        if outcome == EVENT_CRIT:
+            target_suoed, actor_suo, actor_crit = 2, 1, 1
+        elif outcome == EVENT_DODGE:
+            target_dodge = 1
+        elif outcome == EVENT_COUNTER:
+            target_suo, target_counter, actor_suoed = 1, 1, 1
+        else:
+            target_suoed, actor_suo = 1, 1
+
+        daily_user = self._daily_user(group_id, actor)
+        first_today = daily_user.get("first") != today
         bonus_applied = False
         if daily_enabled and first_today and outcome in (EVENT_NORMAL, EVENT_CRIT):
-            target_rec["suoed"] += 1
-            daily_bucket[actor] = today
+            target_suoed += 1
+            daily_user["first"] = today
             bonus_applied = True
+
+        target_rec["suoed"] += target_suoed
+        actor_rec["suo"] += actor_suo
+        actor_rec["crit"] += actor_crit
+        target_rec["dodge"] += target_dodge
+        target_rec["suo"] += target_suo
+        target_rec["counter"] += target_counter
+        actor_rec["suoed"] += actor_suoed
+
+        unlocked: list[dict[str, Any]] = []
+        if growth_enabled:
+            if outcome == EVENT_CRIT:
+                actor_rec["coins"] += 4
+                target_rec["coins"] += 1
+            elif outcome == EVENT_DODGE:
+                target_rec["coins"] += 1
+            elif outcome == EVENT_COUNTER:
+                target_rec["coins"] += 2
+                actor_rec["coins"] += 1
+            else:
+                actor_rec["coins"] += 2
+                target_rec["coins"] += 1
+            if bonus_applied:
+                actor_rec["coins"] += 2
+            self._bump_task(group_id, actor, today, suo=actor_suo, crit=actor_crit, suoed=actor_suoed)
+            self._bump_task(group_id, target, today, suo=target_suo, suoed=target_suoed)
+            unlocked.extend(self._check_achievements(group_id, actor))
+            unlocked.extend(self._check_achievements(group_id, target))
 
         if outcome == EVENT_CRIT:
             message = SUO_CRIT_TEXT.format(suoed=target_rec["suoed"])
@@ -328,10 +491,14 @@ class PonySuoPlugin(Star):
         url = _avatar(_group(self.config, "话术").get("avatar_template"), target)
         if url:
             chain.append(Comp.Image.fromURL(url))
+        if item_used:
+            chain.append(Comp.Plain(ITEM_TRIGGER_TEXT[item_used] + "\n"))
         chain.append(Comp.At(qq=target))
         chain.append(Comp.Plain(message))
         if bonus_applied:
             chain.append(Comp.Plain(SUO_DAILY_BONUS_TEXT))
+        if unlocked:
+            chain.append(Comp.Plain(self._achievement_line(unlocked)))
         yield event.chain_result(chain)
 
     async def _stats(self, event: AstrMessageEvent, arg: str = ""):
@@ -365,6 +532,11 @@ class PonySuoPlugin(Star):
             _render(phrases.get("stats_events"), "暴击：{crit} 次　闪避：{dodge} 次　反击：{counter} 次"),
             crit=rec["crit"], dodge=rec["dodge"], counter=rec["counter"], **vals,
         )
+        wallet_line = _fill(
+            _render(phrases.get("stats_wallet"), "蹄币：{coins}　成就：{achievements}/{total}"),
+            coins=rec["coins"], achievements=len(rec["achievements"]),
+            total=len(ACHIEVEMENTS), **vals,
+        )
         rank_line = f"排行：本群第 {rank} 名被嗦" if rank else ""
 
         # 多行排版合并成一条 Plain 段——QQ 客户端会把多个 Plain 段渲染成多条消息。
@@ -373,6 +545,7 @@ class PonySuoPlugin(Star):
             f"{suo_line}　{suoed_line}",
             f"{comment_line}　{rank_line}",
             events_line,
+            wallet_line,
         ]
         body = "\n".join(x for x in lines if x.strip())
 
@@ -457,6 +630,130 @@ class PonySuoPlugin(Star):
         chain.append(Comp.Plain(body))
         yield event.chain_result(chain)
 
+    async def _shop(self, event: AstrMessageEvent, arg: str = ""):
+        """商店：看商品、买道具、看背包。"""
+        group_id = _group_id(event)
+        actor = str(event.get_sender_id())
+        if not self._growth_enabled():
+            yield event.plain_result("成长系统已关闭")
+            return
+        rec = self._record(group_id, actor)
+        prefix = self.prefixes[0] if self.prefixes else "."
+        text = (arg or "").strip()
+
+        if not text or text in ("列表", "商品", "商店"):
+            lines = ["嗦蹄商店", f"你的蹄币：{rec['coins']}"]
+            for i, item in enumerate(ITEMS, 1):
+                held = rec["items"].get(item["id"], 0)
+                lines.append(f"{i}. {item['name']} {item['price']} 蹄币 —— {item['desc']}（持有 {held}）")
+            lines.append(f"发送「{prefix}{self.shop_command} 买 辣椒」购买")
+            yield event.plain_result("\n".join(lines))
+            return
+
+        if text in ("背包", "包", "我的"):
+            if not rec["items"]:
+                yield event.plain_result("背包空空如也")
+                return
+            lines = ["我的背包"]
+            for item_id, count in rec["items"].items():
+                item = ITEMS_BY_ID.get(item_id)
+                if item and _as_int(count) > 0:
+                    lines.append(f"{item['name']} ×{_as_int(count)}")
+            yield event.plain_result("\n".join(lines))
+            return
+
+        if text.startswith("买") or text.startswith("购买"):
+            name = text[2:].strip() if text.startswith("购买") else text[1:].strip()
+            item_id = ITEM_ALIASES.get(name)
+            if item_id is None:
+                yield event.plain_result(
+                    f"没有「{name or '空'}」这个道具，发「{prefix}{self.shop_command}」看看商品"
+                )
+                return
+            item = ITEMS_BY_ID[item_id]
+            if rec["coins"] < item["price"]:
+                yield event.plain_result(
+                    f"蹄币不够：{item['name']} 需要 {item['price']}，你有 {rec['coins']}"
+                )
+                return
+            rec["coins"] -= item["price"]
+            rec["items"][item_id] = rec["items"].get(item_id, 0) + 1
+            unlocked = self._check_achievements(group_id, actor)
+            self._save()
+            msg = f"购买成功：{item['name']} ×1（剩 {rec['coins']} 蹄币）"
+            msg += self._achievement_line(unlocked)
+            yield event.plain_result(msg)
+            return
+
+        yield event.plain_result(f"用法：{prefix}{self.shop_command} [买 道具|背包]")
+
+    async def _tasks(self, event: AstrMessageEvent, arg: str = ""):
+        """每日任务：查看进度，发送「领」领取已完成奖励。"""
+        group_id = _group_id(event)
+        actor = str(event.get_sender_id())
+        growth = _group(self.config, "成长")
+        if not self._growth_enabled():
+            yield event.plain_result("成长系统已关闭")
+            return
+        today = self._today_str()
+        user = self._task_user(group_id, actor, today)
+        progress = user["progress"]
+        claimed = user["claimed"]
+        reward = _cfg_int(growth, "task_reward", 5)
+        prefix = self.prefixes[0] if self.prefixes else "."
+        text = (arg or "").strip()
+
+        if text in ("领", "领取", "领奖"):
+            done = [
+                task for task in TASKS
+                if _as_int(progress.get(task["metric"])) >= task["target"]
+                and task["id"] not in claimed
+            ]
+            if not done:
+                yield event.plain_result("没有可领取的任务奖励")
+                return
+            rec = self._record(group_id, actor)
+            gained = reward * len(done)
+            for task in done:
+                claimed.append(task["id"])
+            rec["coins"] += gained
+            unlocked = self._check_achievements(group_id, actor)
+            self._save()
+            msg = f"领取成功：+{gained} 蹄币（共 {len(done)} 个任务）"
+            msg += self._achievement_line(unlocked)
+            yield event.plain_result(msg)
+            return
+
+        rec = self._record(group_id, actor)
+        lines = ["今日任务", f"你的蹄币：{rec['coins']}"]
+        for task in TASKS:
+            value = min(_as_int(progress.get(task["metric"])), task["target"])
+            if task["id"] in claimed:
+                status = "已领取"
+            elif value >= task["target"]:
+                status = "可领取"
+            else:
+                status = f"{value}/{task['target']}"
+            lines.append(f"- {task['text']}（{status}）")
+        lines.append(f"发送「{prefix}{self.tasks_command} 领」领取奖励")
+        yield event.plain_result("\n".join(lines))
+
+    async def _achievements(self, event: AstrMessageEvent, arg: str = ""):
+        """成就：查看自己或 @ 的人的解锁进度。"""
+        group_id = _group_id(event)
+        target = _first_at(event) or str(event.get_sender_id())
+        if not self._growth_enabled():
+            yield event.plain_result("成长系统已关闭")
+            return
+        rec = self.get_record(group_id, target)
+        lines = [f"嗦蹄成就（{len(rec['achievements'])}/{len(ACHIEVEMENTS)}）"]
+        for ach in ACHIEVEMENTS:
+            unlocked = ach["id"] in rec["achievements"]
+            mark = "✓" if unlocked else "·"
+            value = min(_as_int(rec.get(ach["metric"])), ach["target"])
+            lines.append(f"{mark} {ach['name']} —— {ach['desc']}（{value}/{ach['target']}）")
+        yield event.plain_result("\n".join(lines))
+
     async def _help(self, event: AstrMessageEvent, arg: str = ""):
         prefix = self.prefixes[0] if self.prefixes else "."
         lines = [
@@ -465,8 +762,14 @@ class PonySuoPlugin(Star):
             f"{prefix}{self.stats_command} [@群友] —— 查战绩",
             f"{prefix}{self.board_command} [嗦人|被嗦] —— 看本群排行",
             f"{prefix}{self.fortune_command} [@群友] —— 今日蹄运（影响暴击率）",
-            f"{prefix}{self.help_command} —— 这份帮助",
         ]
+        if self._growth_enabled():
+            lines.extend([
+                f"{prefix}{self.shop_command} [买 道具|背包] —— 商店与背包",
+                f"{prefix}{self.tasks_command} [领] —— 每日任务",
+                f"{prefix}{self.achievements_command} [@群友] —— 成就",
+            ])
+        lines.append(f"{prefix}{self.help_command} —— 这份帮助")
         yield event.plain_result("\n".join(lines))
 
     def _rank_in_group(self, group_id: str, value: int) -> int:
@@ -493,7 +796,7 @@ def _match_command(rest: str, commands, has_at: bool):
 
     放行条件：命令名后面是结束符、空白、@，或消息链里确实带了 @。
     拦下来的是「命令词 + 中文」那类日常聊天（嗦粉、嗦一口）。
-    allow_arg=True 的命令（榜/运势/帮助）允许任意文本参数。
+    allow_arg=True 的命令（榜/运势/帮助/商店/任务/成就）允许任意文本参数。
     """
     for name, handler, allow_arg in commands:
         if rest == name:
@@ -513,6 +816,17 @@ def _match_command(rest: str, commands, has_at: bool):
 
 
 # ---------- 小工具 ----------
+
+
+def _consume_item(rec: dict[str, Any], item_id: str) -> None:
+    items = rec.get("items")
+    if not isinstance(items, dict):
+        return
+    count = _as_int(items.get(item_id)) - 1
+    if count > 0:
+        items[item_id] = count
+    else:
+        items.pop(item_id, None)
 
 
 def _clean(value: Any, fallback: str) -> str:
@@ -626,14 +940,30 @@ def _as_int(value: Any) -> int:
         return 0
 
 
-def _make_record(raw: Any) -> dict[str, int]:
+def _make_record(raw: Any) -> dict[str, Any]:
     source = raw if isinstance(raw, dict) else {}
-    return {key: _as_int(source.get(key)) for key in RECORD_KEYS}
+    rec: dict[str, Any] = {key: _as_int(source.get(key)) for key in INT_KEYS}
+    items_raw = source.get("items")
+    items: dict[str, int] = {}
+    if isinstance(items_raw, dict):
+        for key, value in items_raw.items():
+            count = _as_int(value)
+            if count > 0:
+                items[str(key)] = count
+    rec["items"] = items
+    ach_raw = source.get("achievements")
+    achievements: list[str] = []
+    if isinstance(ach_raw, list):
+        for item in ach_raw:
+            if isinstance(item, str) and item not in achievements:
+                achievements.append(item)
+    rec["achievements"] = achievements
+    return rec
 
 
-def _merge_grouped(primary: Any, legacy: Any) -> dict[str, dict[str, dict[str, int]]]:
-    """把两份 {群: {QQ: 记录}} 按每个计数取最大值合并。"""
-    merged: dict[str, dict[str, dict[str, int]]] = {}
+def _merge_grouped(primary: Any, legacy: Any) -> dict[str, dict[str, dict[str, Any]]]:
+    """把两份 {群: {QQ: 记录}} 合并：计数取最大值，道具取最大值，成就取并集。"""
+    merged: dict[str, dict[str, dict[str, Any]]] = {}
     for source in (primary, legacy):
         if not isinstance(source, dict):
             continue
@@ -649,8 +979,13 @@ def _merge_grouped(primary: Any, legacy: Any) -> dict[str, dict[str, dict[str, i
                 if current is None:
                     target[str(qq)] = incoming
                 else:
-                    for key in RECORD_KEYS:
+                    for key in INT_KEYS:
                         current[key] = max(current[key], incoming[key])
+                    for item_id, count in incoming["items"].items():
+                        current["items"][item_id] = max(current["items"].get(item_id, 0), count)
+                    for ach_id in incoming["achievements"]:
+                        if ach_id not in current["achievements"]:
+                            current["achievements"].append(ach_id)
     return merged
 
 

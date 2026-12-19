@@ -1,12 +1,13 @@
 name: astrbot_plugin_pony_suo
 display_name: 嗦蹄子
-short_desc: 嗦嗦群友的蹄子，记战绩；暴击、闪避、反击、每日蹄运与群排行榜。
+short_desc: 嗦嗦群友的蹄子，记战绩；随机事件、每日蹄运、蹄币商店、每日任务与成就。
 desc: |
   群互动插件：@群友「嗦」TA 的蹄子，附带对方头像与被嗦次数；
   「嗦蹄战绩」查自己或别人的战绩（带趣味评价与称号）；
-  随机事件（暴击/闪避/反击）、每日首嗦加成、今日蹄运、群排行榜与帮助。
+  随机事件（暴击/闪避/反击）、每日首嗦加成、今日蹄运、群排行榜；
+  成长系统：蹄币、商店道具（暴击辣椒/闪避护符/反击蹄铁）、每日任务、成就。
   战绩按群隔离，旧版 astrbot_plugin_suosuo 与 v1.0 老存档自动合并继承。
-version: 3.0.0
+version: 4.0.0
 author: 娜莉灵
 repo: https://github.com/AshCond/astrbot_plugin_pony_suo
 astrbot_version: ">=4.0.0"

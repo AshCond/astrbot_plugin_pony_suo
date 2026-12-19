@@ -1,18 +1,25 @@
 # 嗦蹄子
 
-@群友「嗦」TA 的蹄子，记战绩。v3.0.0 起插件 id 为 `astrbot_plugin_pony_suo`。
+@群友「嗦」TA 的蹄子，记战绩。插件 id 为 `astrbot_plugin_pony_suo`，当前版本 v4.0.0。
 
 ## 指令
 
 | 指令 | 说明 |
 | --- | --- |
 | `.嗦 @群友` | 嗦一下被 @ 的群友，可能触发暴击/闪避/反击 |
-| `.嗦蹄战绩` | 查自己的战绩 |
+| `.嗦蹄战绩` | 查自己的战绩（含蹄币与成就进度） |
 | `.嗦蹄战绩 @群友` | 查某个群友的战绩 |
 | `.嗦蹄榜` | 本群被嗦排行榜 |
 | `.嗦蹄榜 嗦人` | 本群嗦人排行榜 |
 | `.嗦蹄运势` | 今日蹄运（影响当天暴击率） |
 | `.嗦蹄运势 @群友` | 看某人的今日蹄运 |
+| `.嗦蹄商店` | 看商品与自己的蹄币余额 |
+| `.嗦蹄商店 买 辣椒` | 购买道具（辣椒/护符/蹄铁，或 1/2/3） |
+| `.嗦蹄商店 背包` | 看自己持有的道具 |
+| `.嗦蹄任务` | 看今日任务进度 |
+| `.嗦蹄任务 领` | 领取已完成的任务奖励 |
+| `.嗦蹄成就` | 看自己的成就进度 |
+| `.嗦蹄成就 @群友` | 看某个群友的成就进度 |
 | `.嗦蹄帮助` | 指令一览 |
 
 触发方式两种都能用：
@@ -58,6 +65,43 @@
 
 运势加成直接加在当天嗦人的暴击率上；关掉「今日蹄运影响暴击率」后只作展示。
 
+### 成长系统（v4.0.0）
+
+**蹄币**：
+
+| 结果 | 嗦人者 | 被嗦者 |
+| --- | --- | --- |
+| 普通 | +2 | +1 |
+| 暴击 | +4 | +1 |
+| 闪避 | 0 | +1 |
+| 反击 | +1 | +2 |
+
+每日首嗦成功额外 +2 蹄币。任务每个 +5，成就每个 +10。
+
+**商店道具**（自动消耗，无需使用命令）：
+
+| 道具 | 价格 | 效果 |
+| --- | --- | --- |
+| 暴击辣椒 | 8 蹄币 | 下一次嗦人必定暴击 |
+| 闪避护符 | 10 蹄币 | 下一次被嗦必定闪避 |
+| 反击蹄铁 | 12 蹄币 | 下一次被嗦必定反击 |
+
+触发优先级：对方护符 > 对方蹄铁 > 自己辣椒 > 随机事件。
+
+**每日任务**（每日零点按日期重置）：
+
+| 任务 | 奖励 |
+| --- | --- |
+| 今日嗦人 3 次 | +5 蹄币 |
+| 今日触发暴击 1 次 | +5 蹄币 |
+| 今日被嗦 3 次 | +5 蹄币 |
+
+**成就**（10 个，解锁时自动 +10 蹄币并在嗦人回复里播报）：
+
+初尝蹄味、被嗦新秀、一鸣惊人、暴击达人、风一样的蹄、反手大师、嗦蹄百夫长、群宠、千锤百炼、蹄币大户。
+
+配置页「成长」里可以改总开关、任务奖励、成就奖励；关闭后不产生蹄币、不消耗道具，商店/任务/成就命令提示已关闭。
+
 ## 战绩显示
 
 ```
@@ -65,6 +109,7 @@
 嗦人：3 次　被嗦：9 次
 评价：这里常年湿润　排行：本群第 1 名被嗦
 暴击：1 次　闪避：0 次　反击：2 次
+蹄币：42　成就：3/10
 ```
 
 「排行」是本群按被嗦次数的名次，同分同名次。
@@ -75,32 +120,29 @@ v3.0.0 起插件 id 和仓库名从 `astrbot_plugin_suosuo` 改为 `astrbot_plug
 
 - 新数据目录：`data/plugin_data/astrbot_plugin_pony_suo/`
 - 首次启动时会读取旧目录 `data/plugin_data/astrbot_plugin_suosuo/` 里的
-  `suo_list_by_group.json` 与 `suo_list.json`，按每个计数**取最大值**合并进新目录。
+  `suo_list_by_group.json` 与 `suo_list.json`，计数和道具按最大值、成就取并集合并进新目录。
   旧文件原样保留，不删不改。
 - 战绩按群隔离，v1.0 老存档只读继承的规则不变。
+- `daily_state.json` 兼容 v3 的「群 → QQ → 日期字符串」旧格式。
 
 | 文件 | 说明 |
 | --- | --- |
-| `data/plugin_data/astrbot_plugin_pony_suo/suo_list_by_group.json` | 按群隔离的战绩 |
-| `data/plugin_data/astrbot_plugin_pony_suo/daily_state.json` | 每日首嗦记录 |
+| `data/plugin_data/astrbot_plugin_pony_suo/suo_list_by_group.json` | 按群隔离的战绩、蹄币、道具、成就 |
+| `data/plugin_data/astrbot_plugin_pony_suo/daily_state.json` | 每日首嗦与任务进度 |
 | `data/plugin_data/astrbot_plugin_suosuo/suo_list.json` | v1.0 老存档（只读继承） |
 
 ## 配置
 
-插件配置页可改：
-
 | 配置项 | 说明 |
 | --- | --- |
 | 命令前缀 → prefix | 命令前缀列表，如 `["."]`。留空会被忽略 |
-| 命令名称 → suo_command / stats_command / board_command / fortune_command / help_command | 五条命令的触发词 |
-| 档位 → comment_tiers | 评价档位，按嗦人次数取命中数值的最高档 |
-| 档位 → title_tiers | 称号档位，按被嗦次数取命中数值的最高档 |
-| 话术 → stats_* / board_* / fortune_* | 战绩、排行榜、运势的文案，支持 `{count}` `{text}` `{crit}` 等占位符 |
+| 命令名称 → suo_command / stats_command / board_command / fortune_command / help_command / shop_command / tasks_command / achievements_command | 八条命令的触发词 |
+| 档位 → comment_tiers / title_tiers | 评价与称号档位 |
+| 话术 → stats_* / board_* / fortune_* | 战绩、排行榜、运势的文案，支持 `{count}` `{text}` `{crit}` `{coins}` 等占位符 |
 | 话术 → avatar_template | 头像地址模板，`{qq}` 会被替换。**必须以 http:// 或 https:// 开头**，留空则不显示头像 |
 | 娱乐 → events_enabled / daily_first_bonus / fortune_enabled | 三个玩法开关 |
 | 娱乐 → crit_rate / dodge_rate / counter_rate / board_size | 概率与排行榜人数 |
-
-档位里 `min` 填 0 的那档是兜底，次数为 0 也有话说。
+| 成长 → enabled / task_reward / ach_reward | 成长系统总开关、任务奖励、成就奖励 |
 
 ## 安装
 
@@ -113,6 +155,7 @@ AstrBot 管理面板「插件」页上传 zip 包。覆盖安装需先卸载旧�
 - 群里发「嗦粉」→ 不应该触发
 - `.嗦蹄战绩` → 数字应该和升级前对得上
 - `.嗦蹄榜`、`.嗦蹄运势`、`.嗦蹄帮助` → 各回一条
+- `.嗦蹄商店`、`.嗦蹄任务`、`.嗦蹄成就` → 各回一条
 
 ## 环境要求
 
