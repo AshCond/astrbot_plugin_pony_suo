@@ -28,6 +28,24 @@
         "hint": "留空会回退到默认「嗦蹄战绩」。",
         "default": "嗦蹄战绩",
         "type": "string"
+      },
+      "board_command": {
+        "description": "排行榜命令触发词",
+        "hint": "留空会回退到默认「嗦蹄榜」。",
+        "default": "嗦蹄榜",
+        "type": "string"
+      },
+      "fortune_command": {
+        "description": "今日蹄运命令触发词",
+        "hint": "留空会回退到默认「嗦蹄运势」。",
+        "default": "嗦蹄运势",
+        "type": "string"
+      },
+      "help_command": {
+        "description": "帮助命令触发词",
+        "hint": "留空会回退到默认「嗦蹄帮助」。",
+        "default": "嗦蹄帮助",
+        "type": "string"
       }
     }
   },
@@ -149,11 +167,89 @@
         "default": "评价：{text}",
         "type": "string"
       },
+      "stats_events": {
+        "description": "随机事件统计行",
+        "default": "暴击：{crit} 次　闪避：{dodge} 次　反击：{counter} 次",
+        "type": "string"
+      },
+      "board_header": {
+        "description": "排行榜标题",
+        "default": "嗦蹄榜",
+        "type": "string"
+      },
+      "board_empty": {
+        "description": "排行榜为空时的提示",
+        "default": "本群还没有人嗦过蹄子",
+        "type": "string"
+      },
+      "fortune_header": {
+        "description": "今日蹄运标题",
+        "default": "今日蹄运：{text}",
+        "type": "string"
+      },
+      "fortune_comment": {
+        "description": "今日蹄运文案",
+        "default": "{text}",
+        "type": "string"
+      },
+      "fortune_rate": {
+        "description": "今日暴击率行",
+        "default": "今日暴击率：{rate}%（基础 {base}% + 运势 {bonus}%）",
+        "type": "string"
+      },
       "avatar_template": {
         "description": "头像地址模板",
-        "hint": "留空即不显示头像。{qq} 会被替换成被嗦的人 QQ 号。必须以 http:// 或 https:// 开头——AstrBot 的 Image.fromURL 只接受这两种协议，不合格会抛异常把整条命令打挂。",
+        "hint": "留空即不显示头像。{qq} 会被替换成目标 QQ 号。必须以 http:// 或 https:// 开头——AstrBot 的 Image.fromURL 只接受这两种协议，不合格会抛异常把整条命令打挂。",
         "default": "https://q1.qlogo.cn/g?b=qq&nk={qq}&s=40",
         "type": "string"
+      }
+    }
+  },
+  "娱乐": {
+    "description": "娱乐玩法",
+    "hint": "随机事件、每日首嗦、今日蹄运的开关与概率。概率单位是百分比（0-100），三种事件概率之和超过 100 时会按比例压缩。",
+    "type": "object",
+    "items": {
+      "events_enabled": {
+        "description": "随机事件总开关",
+        "hint": "关闭后每次嗦都是普通 +1，不触发暴击/闪避/反击。",
+        "type": "bool",
+        "default": true
+      },
+      "daily_first_bonus": {
+        "description": "每日首嗦加成",
+        "hint": "每个群每人每天第一次成功嗦人，额外 +1 被嗦次数。",
+        "type": "bool",
+        "default": true
+      },
+      "fortune_enabled": {
+        "description": "今日蹄运影响暴击率",
+        "hint": "关闭后今日蹄运只作展示，不加成暴击率。",
+        "type": "bool",
+        "default": true
+      },
+      "crit_rate": {
+        "description": "基础暴击率（%）",
+        "hint": "暴击时被嗦 +2 次；今日蹄运会在此基础上加成。",
+        "type": "int",
+        "default": 15
+      },
+      "dodge_rate": {
+        "description": "闪避率（%）",
+        "type": "int",
+        "default": 10
+      },
+      "counter_rate": {
+        "description": "反击率（%）",
+        "hint": "反击时对方嗦你 +1 次，你也 +1 次嗦人。",
+        "type": "int",
+        "default": 10
+      },
+      "board_size": {
+        "description": "排行榜人数",
+        "hint": "1-20，默认 5。",
+        "type": "int",
+        "default": 5
       }
     }
   }
